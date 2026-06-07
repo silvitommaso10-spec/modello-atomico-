@@ -1,0 +1,1974 @@
+<!doctype html>
+<html lang="it">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Modelli atomici - 3D interattivi</title>
+  <style>
+    :root {
+      --bg: #111216;
+      --panel: rgba(23, 24, 29, 0.86);
+      --panel-border: rgba(255, 255, 255, 0.12);
+      --text: #f6f2ea;
+      --muted: #c9c3b7;
+      --rose: #ef5f7e;
+      --rose-deep: #9e315f;
+      --gold: #f7c65d;
+      --cyan: #4dd4e8;
+      --green: #80d871;
+      --shadow: rgba(0, 0, 0, 0.38);
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    html,
+    body {
+      width: 100%;
+      height: 100%;
+      margin: 0;
+      overflow: hidden;
+      background: var(--bg);
+      color: var(--text);
+    }
+
+    body {
+      min-width: 320px;
+    }
+
+    button {
+      font: inherit;
+    }
+
+    .app {
+      position: relative;
+      width: 100vw;
+      height: 100vh;
+      background:
+        radial-gradient(circle at 24% 28%, rgba(239, 95, 126, 0.18), transparent 30%),
+        radial-gradient(circle at 82% 62%, rgba(77, 212, 232, 0.12), transparent 28%),
+        linear-gradient(135deg, #15161a 0%, #0f1014 56%, #181613 100%);
+      isolation: isolate;
+    }
+
+    .scene-canvas {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      display: block;
+      cursor: grab;
+      touch-action: none;
+    }
+
+    .scene-canvas:active {
+      cursor: grabbing;
+    }
+
+    .topbar {
+      position: absolute;
+      top: 18px;
+      left: 18px;
+      right: 18px;
+      z-index: 8;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      pointer-events: none;
+    }
+
+    .brand {
+      min-width: 0;
+      pointer-events: auto;
+    }
+
+    .brand h1 {
+      margin: 0;
+      font-size: 28px;
+      line-height: 1.08;
+      font-weight: 760;
+      letter-spacing: 0;
+    }
+
+    .brand p {
+      margin: 7px 0 0;
+      max-width: 560px;
+      color: var(--muted);
+      font-size: 15px;
+      line-height: 1.45;
+    }
+
+    .toolbar {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 8px;
+      border: 1px solid var(--panel-border);
+      border-radius: 8px;
+      background: rgba(16, 17, 21, 0.72);
+      box-shadow: 0 18px 50px var(--shadow);
+      backdrop-filter: blur(18px);
+      pointer-events: auto;
+    }
+
+    .control-cluster {
+      display: grid;
+      justify-items: end;
+      gap: 10px;
+      pointer-events: auto;
+    }
+
+    .model-tabs {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      width: min(520px, 50vw);
+      padding: 5px;
+      border: 1px solid var(--panel-border);
+      border-radius: 8px;
+      background: rgba(16, 17, 21, 0.72);
+      box-shadow: 0 18px 50px var(--shadow);
+      backdrop-filter: blur(18px);
+    }
+
+    .model-tab {
+      min-height: 36px;
+      border: 0;
+      border-radius: 6px;
+      color: var(--muted);
+      background: transparent;
+      cursor: pointer;
+      font-size: 13px;
+      font-weight: 720;
+      letter-spacing: 0;
+      transition: background 160ms ease, color 160ms ease;
+    }
+
+    .model-tab:hover {
+      color: var(--text);
+      background: rgba(255, 255, 255, 0.08);
+    }
+
+    .model-tab.is-selected {
+      color: #111216;
+      background: var(--gold);
+    }
+
+    .tool-button {
+      position: relative;
+      display: grid;
+      place-items: center;
+      width: 42px;
+      height: 42px;
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      border-radius: 8px;
+      color: var(--text);
+      background: rgba(255, 255, 255, 0.06);
+      cursor: pointer;
+      transition: background 160ms ease, border-color 160ms ease, transform 160ms ease;
+    }
+
+    .tool-button:hover {
+      background: rgba(255, 255, 255, 0.12);
+      border-color: rgba(255, 255, 255, 0.24);
+      transform: translateY(-1px);
+    }
+
+    .tool-button.is-active {
+      color: #111216;
+      background: var(--gold);
+      border-color: rgba(247, 198, 93, 0.8);
+    }
+
+    .tool-button svg {
+      width: 21px;
+      height: 21px;
+      stroke: currentColor;
+      stroke-width: 2;
+      fill: none;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+    }
+
+    .tool-button::after {
+      content: attr(data-tip);
+      position: absolute;
+      right: 0;
+      top: calc(100% + 10px);
+      width: max-content;
+      max-width: 220px;
+      padding: 8px 10px;
+      border-radius: 6px;
+      color: var(--text);
+      background: rgba(0, 0, 0, 0.78);
+      font-size: 12px;
+      line-height: 1.25;
+      pointer-events: none;
+      opacity: 0;
+      transform: translateY(-3px);
+      transition: opacity 150ms ease, transform 150ms ease;
+      white-space: nowrap;
+    }
+
+    .tool-button:hover::after,
+    .tool-button:focus-visible::after {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    .info-panel {
+      position: absolute;
+      right: 18px;
+      bottom: 18px;
+      z-index: 7;
+      width: min(368px, calc(100vw - 36px));
+      padding: 20px;
+      border: 1px solid var(--panel-border);
+      border-radius: 8px;
+      background: var(--panel);
+      box-shadow: 0 28px 90px var(--shadow);
+      backdrop-filter: blur(22px);
+    }
+
+    .kicker {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 12px;
+      color: var(--gold);
+      font-size: 12px;
+      font-weight: 760;
+      text-transform: uppercase;
+      letter-spacing: 0;
+    }
+
+    .kicker::before {
+      content: "";
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      background: currentColor;
+      box-shadow: 0 0 14px currentColor;
+    }
+
+    .info-panel h2 {
+      margin: 0;
+      font-size: 22px;
+      line-height: 1.18;
+      letter-spacing: 0;
+    }
+
+    .info-panel p {
+      margin: 12px 0 0;
+      color: var(--muted);
+      font-size: 14px;
+      line-height: 1.52;
+    }
+
+    .legend {
+      display: grid;
+      gap: 10px;
+      margin-top: 18px;
+      padding-top: 16px;
+      border-top: 1px solid rgba(255, 255, 255, 0.1);
+    }
+
+    .legend-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      color: #eae4d8;
+      font-size: 13px;
+    }
+
+    .legend-label {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      min-width: 0;
+    }
+
+    .swatch {
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      flex: 0 0 auto;
+      box-shadow: 0 0 18px currentColor;
+    }
+
+    .swatch.positive {
+      color: var(--rose);
+      background: linear-gradient(135deg, #ffb06c, var(--rose) 52%, var(--rose-deep));
+    }
+
+    .swatch.electron {
+      color: var(--cyan);
+      background: radial-gradient(circle at 34% 28%, #ffffff 0 7%, var(--cyan) 22%, #126f92 78%);
+    }
+
+    .swatch.charge {
+      color: var(--gold);
+      border-radius: 4px;
+      background: var(--gold);
+    }
+
+    .swatch.nucleus {
+      color: var(--green);
+      background: radial-gradient(circle at 34% 28%, #ffffff 0 8%, var(--green) 24%, #2f7c4b 78%);
+    }
+
+    .swatch.orbit {
+      color: var(--gold);
+      border-radius: 4px;
+      background: linear-gradient(135deg, var(--gold), #fff0a5);
+    }
+
+    .swatch.alpha {
+      color: var(--green);
+      background: radial-gradient(circle at 34% 28%, #ffffff 0 8%, var(--green) 24%, #2f7c4b 78%);
+    }
+
+    .swatch.foil {
+      color: var(--gold);
+      border-radius: 3px;
+      background: linear-gradient(135deg, #fff4a6, var(--gold) 48%, #a66a16);
+    }
+
+    .concepts {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 8px;
+      margin-top: 16px;
+    }
+
+    .concept-button {
+      min-height: 40px;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      border-radius: 8px;
+      color: var(--text);
+      background: rgba(255, 255, 255, 0.06);
+      cursor: pointer;
+      font-size: 12px;
+      line-height: 1.1;
+    }
+
+    .concept-button:hover,
+    .concept-button.is-selected {
+      border-color: rgba(247, 198, 93, 0.76);
+      background: rgba(247, 198, 93, 0.16);
+    }
+
+    .callout {
+      position: absolute;
+      z-index: 6;
+      max-width: 230px;
+      padding: 10px 12px;
+      border: 1px solid rgba(255, 255, 255, 0.15);
+      border-radius: 8px;
+      color: var(--text);
+      background: rgba(16, 17, 21, 0.74);
+      box-shadow: 0 16px 42px var(--shadow);
+      backdrop-filter: blur(14px);
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 130ms ease;
+    }
+
+    .callout.is-visible {
+      opacity: 1;
+    }
+
+    .callout strong {
+      display: block;
+      color: #ffffff;
+      font-size: 13px;
+      line-height: 1.2;
+      letter-spacing: 0;
+    }
+
+    .callout span {
+      display: block;
+      margin-top: 3px;
+      color: var(--muted);
+      font-size: 12px;
+      line-height: 1.3;
+    }
+
+    .status-chip {
+      position: absolute;
+      left: 18px;
+      bottom: 18px;
+      z-index: 7;
+      max-width: min(420px, calc(100vw - 36px));
+      padding: 10px 12px;
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      border-radius: 8px;
+      color: #efe8da;
+      background: rgba(16, 17, 21, 0.62);
+      font-size: 13px;
+      line-height: 1.35;
+      box-shadow: 0 18px 60px var(--shadow);
+      backdrop-filter: blur(16px);
+    }
+
+    .visually-hidden {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      padding: 0;
+      margin: -1px;
+      overflow: hidden;
+      clip: rect(0, 0, 0, 0);
+      white-space: nowrap;
+      border: 0;
+    }
+
+    @media (max-width: 840px) {
+      .topbar {
+        align-items: flex-start;
+        gap: 10px;
+      }
+
+      .brand h1 {
+        font-size: 21px;
+      }
+
+      .brand p {
+        display: none;
+      }
+
+      .toolbar {
+        gap: 6px;
+        padding: 6px;
+      }
+
+      .control-cluster {
+        justify-items: end;
+      }
+
+      .model-tabs {
+        width: min(420px, 68vw);
+      }
+
+      .tool-button {
+        width: 38px;
+        height: 38px;
+      }
+
+      .info-panel {
+        left: 12px;
+        right: 12px;
+        bottom: 12px;
+        width: auto;
+        padding: 15px;
+      }
+
+      .info-panel h2 {
+        font-size: 18px;
+      }
+
+      .info-panel p {
+        font-size: 13px;
+      }
+
+      .legend {
+        grid-template-columns: 1fr;
+        margin-top: 12px;
+        padding-top: 12px;
+      }
+
+      .concepts {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+      }
+
+      .status-chip {
+        display: none;
+      }
+
+      .callout {
+        max-width: 190px;
+      }
+    }
+
+    @media (max-width: 560px) {
+      .topbar {
+        left: 12px;
+        right: 12px;
+        flex-wrap: wrap;
+      }
+
+      .toolbar {
+        flex-wrap: wrap;
+        justify-content: flex-end;
+        max-width: none;
+        justify-self: end;
+      }
+
+      .control-cluster {
+        width: 100%;
+        grid-template-columns: 1fr;
+        align-items: start;
+        justify-items: stretch;
+      }
+
+      .model-tabs {
+        width: 100%;
+      }
+
+      .model-tab {
+        font-size: 12px;
+        min-height: 34px;
+      }
+
+      .concepts {
+        display: none;
+      }
+
+      .legend-row {
+        font-size: 12px;
+      }
+
+      .callout {
+        display: none;
+      }
+    }
+  </style>
+</head>
+<body>
+  <main class="app" id="app">
+    <canvas class="scene-canvas" id="scene" aria-label="Modelli atomici in 3D"></canvas>
+
+    <header class="topbar">
+      <div class="brand">
+        <h1 id="brandTitle">Modello atomico di Thomson</h1>
+        <p id="brandSubtitle">Sfera di carica positiva diffusa con elettroni incorporati al suo interno.</p>
+      </div>
+
+      <div class="control-cluster">
+        <nav class="model-tabs" aria-label="Scegli modello atomico">
+          <button class="model-tab is-selected" type="button" data-model="thomson">Thomson</button>
+          <button class="model-tab" type="button" data-model="rutherford">Rutherford</button>
+          <button class="model-tab" type="button" data-model="bohr">Bohr</button>
+          <button class="model-tab" type="button" data-model="goldfoil">Lamina d'oro</button>
+        </nav>
+
+        <div class="toolbar" aria-label="Controlli grafica">
+          <button class="tool-button is-active" id="autoRotate" type="button" data-tip="Rotazione automatica" aria-pressed="true">
+            <span class="visually-hidden">Rotazione automatica</span>
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M21 12a9 9 0 0 1-15.6 6.1"></path>
+              <path d="M3 12A9 9 0 0 1 18.6 5.9"></path>
+              <path d="M18 3v4h-4"></path>
+              <path d="M6 21v-4h4"></path>
+            </svg>
+          </button>
+          <button class="tool-button is-active" id="toggleLabels" type="button" data-tip="Etichette" aria-pressed="true">
+            <span class="visually-hidden">Etichette</span>
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M20.6 13.3 13.3 20.6a2 2 0 0 1-2.8 0l-7.1-7.1A2 2 0 0 1 2.8 12V5a2 2 0 0 1 2-2h7a2 2 0 0 1 1.4.6l7.4 7.4a2 2 0 0 1 0 2.3Z"></path>
+              <circle cx="7.5" cy="7.5" r="1.4"></circle>
+            </svg>
+          </button>
+          <button class="tool-button" id="resetView" type="button" data-tip="Vista iniziale">
+            <span class="visually-hidden">Vista iniziale</span>
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M3 12a9 9 0 1 0 3-6.7"></path>
+              <path d="M3 4v6h6"></path>
+            </svg>
+          </button>
+          <button class="tool-button" id="savePng" type="button" data-tip="Esporta PNG">
+            <span class="visually-hidden">Esporta PNG</span>
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M12 3v12"></path>
+              <path d="m7 10 5 5 5-5"></path>
+              <path d="M5 21h14"></path>
+            </svg>
+          </button>
+          <button class="tool-button" id="fullScreen" type="button" data-tip="Schermo intero">
+            <span class="visually-hidden">Schermo intero</span>
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M8 3H3v5"></path>
+              <path d="M16 3h5v5"></path>
+              <path d="M8 21H3v-5"></path>
+              <path d="M16 21h5v-5"></path>
+            </svg>
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <section class="info-panel" aria-live="polite">
+      <div class="kicker">Vista selezionata</div>
+      <h2 id="infoTitle">Carica positiva diffusa</h2>
+      <p id="infoText">Nel modello di Thomson l'atomo e una sfera di carica positiva in cui gli elettroni sono distribuiti e immersi, come uvette in un impasto.</p>
+
+      <div class="legend" aria-label="Legenda">
+        <div class="legend-row">
+          <span class="legend-label"><span class="swatch positive" id="legendPrimarySwatch"></span> <span id="legendPrimaryLabel">Sfera positiva</span></span>
+          <span id="legendPrimaryValue">+ diffuso</span>
+        </div>
+        <div class="legend-row">
+          <span class="legend-label"><span class="swatch electron" id="legendSecondarySwatch"></span> <span id="legendSecondaryLabel">Elettroni</span></span>
+          <span id="legendSecondaryValue">- localizzato</span>
+        </div>
+        <div class="legend-row">
+          <span class="legend-label"><span class="swatch charge" id="legendTertiarySwatch"></span> <span id="legendTertiaryLabel">Simboli +</span></span>
+          <span id="legendTertiaryValue">carica interna</span>
+        </div>
+      </div>
+
+      <div class="concepts" aria-label="Concetti">
+        <button class="concept-button is-selected" type="button" data-concept="positive">Sfera positiva</button>
+        <button class="concept-button" type="button" data-concept="electrons">Elettroni</button>
+        <button class="concept-button" type="button" data-concept="neutral">Atomo neutro</button>
+      </div>
+    </section>
+
+    <div class="callout" id="labelPositive">
+      <strong>Carica positiva diffusa</strong>
+      <span>Volume continuo che compensa la carica degli elettroni.</span>
+    </div>
+    <div class="callout" id="labelElectron">
+      <strong>Elettrone incorporato</strong>
+      <span>Particella negativa immersa nella sfera positiva.</span>
+    </div>
+    <div class="callout" id="labelCharges">
+      <strong>Distribuzione interna</strong>
+      <span>I segni + rappresentano la carica positiva del modello.</span>
+    </div>
+
+    <div class="status-chip" id="status">Sfera positiva selezionata</div>
+  </main>
+
+  <script>
+    const canvas = document.getElementById("scene");
+    const ctx = canvas.getContext("2d", { alpha: true });
+    const app = document.getElementById("app");
+    const autoRotateButton = document.getElementById("autoRotate");
+    const toggleLabelsButton = document.getElementById("toggleLabels");
+    const resetButton = document.getElementById("resetView");
+    const saveButton = document.getElementById("savePng");
+    const fullScreenButton = document.getElementById("fullScreen");
+    const brandTitle = document.getElementById("brandTitle");
+    const brandSubtitle = document.getElementById("brandSubtitle");
+    const infoTitle = document.getElementById("infoTitle");
+    const infoText = document.getElementById("infoText");
+    const status = document.getElementById("status");
+    const modelButtons = [...document.querySelectorAll(".model-tab")];
+    const conceptButtons = [...document.querySelectorAll(".concept-button")];
+    const legendRefs = {
+      primarySwatch: document.getElementById("legendPrimarySwatch"),
+      primaryLabel: document.getElementById("legendPrimaryLabel"),
+      primaryValue: document.getElementById("legendPrimaryValue"),
+      secondarySwatch: document.getElementById("legendSecondarySwatch"),
+      secondaryLabel: document.getElementById("legendSecondaryLabel"),
+      secondaryValue: document.getElementById("legendSecondaryValue"),
+      tertiarySwatch: document.getElementById("legendTertiarySwatch"),
+      tertiaryLabel: document.getElementById("legendTertiaryLabel"),
+      tertiaryValue: document.getElementById("legendTertiaryValue")
+    };
+    const labels = {
+      positive: document.getElementById("labelPositive"),
+      electron: document.getElementById("labelElectron"),
+      charges: document.getElementById("labelCharges")
+    };
+
+    const radius = 1.72;
+    const electronRadius = 0.145;
+    const cameraDistance = 5.2;
+    const fov = 1.04;
+    const maxPitch = Math.PI * 0.42;
+    const state = {
+      model: "thomson",
+      yaw: -0.48,
+      pitch: 0.22,
+      zoom: 1,
+      targetYaw: -0.48,
+      targetPitch: 0.22,
+      targetZoom: 1,
+      autoRotate: true,
+      labels: true,
+      dragging: false,
+      selected: "positive",
+      selectedElectron: null,
+      pointerMoved: false,
+      lastX: 0,
+      lastY: 0,
+      time: 0,
+      lastFrame: performance.now()
+    };
+
+    const electrons = [
+      { id: "e1", x: -1.02, y: 0.58, z: 0.46 },
+      { id: "e2", x: 0.78, y: 0.72, z: -0.34 },
+      { id: "e3", x: 1.18, y: -0.36, z: 0.2 },
+      { id: "e4", x: -0.52, y: -0.72, z: -0.96 },
+      { id: "e5", x: 0.12, y: 0.02, z: 1.12 },
+      { id: "e6", x: -1.18, y: -0.26, z: -0.08 },
+      { id: "e7", x: 0.55, y: -1.05, z: 0.62 },
+      { id: "e8", x: -0.06, y: 1.12, z: -0.72 },
+      { id: "e9", x: 0.98, y: 0.05, z: -1.08 },
+      { id: "e10", x: -0.34, y: 0.18, z: 0.06 }
+    ];
+
+    const models = {
+      thomson: {
+        title: "Modello atomico di Thomson",
+        subtitle: "Sfera di carica positiva diffusa con elettroni incorporati al suo interno.",
+        sceneRadius: 1.72,
+        defaultConcept: "positive",
+        saveName: "modello-atomico-thomson-3d.png",
+        legend: [
+          { label: "Sfera positiva", value: "+ diffuso", swatch: "positive" },
+          { label: "Elettroni", value: "- localizzato", swatch: "electron" },
+          { label: "Simboli +", value: "carica interna", swatch: "charge" }
+        ],
+        concepts: [
+          { key: "positive", label: "Sfera positiva" },
+          { key: "electrons", label: "Elettroni" },
+          { key: "neutral", label: "Atomo neutro" }
+        ],
+        copy: {
+          positive: {
+            title: "Carica positiva diffusa",
+            text: "Nel modello di Thomson l'atomo e una sfera di carica positiva in cui gli elettroni sono distribuiti e immersi, come uvette in un impasto.",
+            status: "Sfera positiva selezionata"
+          },
+          electrons: {
+            title: "Elettroni incorporati",
+            text: "Gli elettroni sono particelle negative localizzate dentro la massa positiva. Non orbitano attorno al nucleo: il nucleo non fa ancora parte del modello.",
+            status: "Distribuzione degli elettroni evidenziata"
+          },
+          neutral: {
+            title: "Atomo complessivamente neutro",
+            text: "La carica positiva diffusa bilancia la somma delle cariche negative degli elettroni, rendendo l'atomo neutro nel suo insieme.",
+            status: "Bilanciamento delle cariche evidenziato"
+          },
+          electron: {
+            title: "Elettrone selezionato",
+            text: "Questo punto rappresenta un elettrone immerso nella sfera positiva. La posizione e incorporata nel volume, non su un'orbita esterna.",
+            status: "Elettrone incorporato selezionato"
+          }
+        },
+        labels: [
+          ["Carica positiva diffusa", "Volume continuo che compensa la carica degli elettroni."],
+          ["Elettrone incorporato", "Particella negativa immersa nella sfera positiva."],
+          ["Distribuzione interna", "I segni + rappresentano la carica positiva del modello."]
+        ]
+      },
+      rutherford: {
+        title: "Modello atomico di Rutherford",
+        subtitle: "Un nucleo centrale positivo, piccolo e denso, con elettroni attorno e molto spazio vuoto.",
+        sceneRadius: 2.35,
+        defaultConcept: "nucleus",
+        saveName: "modello-atomico-rutherford-3d.png",
+        legend: [
+          { label: "Nucleo", value: "+ concentrato", swatch: "nucleus" },
+          { label: "Elettroni", value: "- esterni", swatch: "electron" },
+          { label: "Orbite", value: "spazio vuoto", swatch: "orbit" }
+        ],
+        concepts: [
+          { key: "nucleus", label: "Nucleo" },
+          { key: "orbiting", label: "Elettroni" },
+          { key: "empty", label: "Spazio vuoto" }
+        ],
+        copy: {
+          nucleus: {
+            title: "Nucleo positivo",
+            text: "Rutherford introduce un nucleo centrale molto piccolo, denso e carico positivamente: quasi tutta la massa dell'atomo e concentrata li.",
+            status: "Nucleo positivo selezionato"
+          },
+          orbiting: {
+            title: "Elettroni attorno al nucleo",
+            text: "Gli elettroni si trovano fuori dal nucleo. In questa rappresentazione sono mostrati su traiettorie attorno al centro dell'atomo.",
+            status: "Elettroni esterni evidenziati"
+          },
+          empty: {
+            title: "Atomo quasi vuoto",
+            text: "L'esperimento della lamina d'oro suggerisce che gran parte del volume atomico sia spazio vuoto, con la carica positiva concentrata nel nucleo.",
+            status: "Spazio vuoto dell'atomo evidenziato"
+          },
+          electron: {
+            title: "Elettrone esterno",
+            text: "Questo elettrone e fuori dal nucleo: il modello separa nettamente la regione centrale positiva dalla regione elettronica.",
+            status: "Elettrone esterno selezionato"
+          }
+        },
+        labels: [
+          ["Nucleo positivo", "Piccolo centro denso che contiene la carica positiva."],
+          ["Elettrone esterno", "Particella negativa attorno al nucleo."],
+          ["Spazio quasi vuoto", "La maggior parte del volume non contiene massa concentrata."]
+        ]
+      },
+      bohr: {
+        title: "Modello atomico di Bohr",
+        subtitle: "Elettroni su livelli energetici discreti attorno a un nucleo positivo.",
+        sceneRadius: 2.28,
+        defaultConcept: "levels",
+        saveName: "modello-atomico-bohr-3d.png",
+        legend: [
+          { label: "Nucleo", value: "+ centrale", swatch: "nucleus" },
+          { label: "Elettroni", value: "- su livelli", swatch: "electron" },
+          { label: "Livelli", value: "n = 1, 2, 3", swatch: "orbit" }
+        ],
+        concepts: [
+          { key: "nucleus", label: "Nucleo" },
+          { key: "levels", label: "Livelli" },
+          { key: "quantized", label: "Salti energetici" }
+        ],
+        copy: {
+          nucleus: {
+            title: "Nucleo centrale",
+            text: "Anche nel modello di Bohr il nucleo e al centro. Gli elettroni non possono stare ovunque, ma solo su livelli energetici permessi.",
+            status: "Nucleo centrale selezionato"
+          },
+          levels: {
+            title: "Livelli energetici discreti",
+            text: "Le orbite sono rappresentate come livelli n = 1, n = 2 e n = 3: ogni livello corrisponde a un'energia specifica.",
+            status: "Livelli energetici evidenziati"
+          },
+          quantized: {
+            title: "Salti energetici",
+            text: "Un elettrone puo passare da un livello a un altro assorbendo o emettendo energia, invece di muoversi tra energie continue.",
+            status: "Transizione energetica evidenziata"
+          },
+          electron: {
+            title: "Elettrone su un livello",
+            text: "Questo elettrone appartiene a un livello energetico preciso. La distanza dal nucleo indica il livello occupato.",
+            status: "Elettrone su livello selezionato"
+          }
+        },
+        labels: [
+          ["Nucleo positivo", "Centro dell'atomo attorno a cui sono disposti i livelli."],
+          ["Elettrone su livello", "Particella negativa vincolata a un'orbita permessa."],
+          ["Livelli n", "Le orbite indicano energie discrete, non valori continui."]
+        ]
+      },
+      goldfoil: {
+        title: "Esperimento della lamina d'oro",
+        subtitle: "Particelle alfa dirette contro una sottilissima lamina: molte passano, poche deviano molto.",
+        sceneRadius: 3.15,
+        defaultConcept: "beam",
+        saveName: "esperimento-rutherford-lamina-doro.png",
+        legend: [
+          { label: "Particelle alfa", value: "+2", swatch: "alpha" },
+          { label: "Lamina d'oro", value: "Au", swatch: "foil" },
+          { label: "Deviazioni", value: "nucleo +", swatch: "orbit" }
+        ],
+        concepts: [
+          { key: "beam", label: "Fascio alfa" },
+          { key: "foil", label: "Lamina d'oro" },
+          { key: "deflection", label: "Deviazioni" }
+        ],
+        copy: {
+          beam: {
+            title: "Fascio di particelle alfa",
+            text: "Rutherford fece passare un fascio di particelle alfa positive attraverso una sottilissima lamina d'oro. La maggior parte attraversava la lamina quasi senza deviare.",
+            status: "Fascio alfa evidenziato"
+          },
+          foil: {
+            title: "Lamina d'oro sottilissima",
+            text: "La lamina era abbastanza sottile da far passare molte particelle. Alcune, passando vicino a nuclei positivi, venivano deviate.",
+            status: "Lamina d'oro selezionata"
+          },
+          deflection: {
+            title: "Deviazioni e rimbalzi",
+            text: "Poche particelle venivano deviate con angoli grandi o tornavano indietro: prova che la carica positiva e concentrata in un nucleo piccolo e denso.",
+            status: "Deviazioni di Rutherford evidenziate"
+          },
+          electron: {
+            title: "Nucleo d'oro vicino",
+            text: "Quando una particella alfa passa vicino a un nucleo positivo, la repulsione elettrica puo deviarla sensibilmente.",
+            status: "Interazione con il nucleo evidenziata"
+          }
+        },
+        labels: [
+          ["Particelle alfa", "Fascio positivo diretto verso la lamina."],
+          ["Lamina d'oro", "Strato sottile di atomi d'oro attraversato dal fascio."],
+          ["Deviazione rara", "Le grandi deviazioni indicano un nucleo piccolo e positivo."]
+        ]
+      }
+    };
+
+    function mulberry32(seed) {
+      return function random() {
+        let t = seed += 0x6d2b79f5;
+        t = Math.imul(t ^ t >>> 15, t | 1);
+        t ^= t + Math.imul(t ^ t >>> 7, t | 61);
+        return ((t ^ t >>> 14) >>> 0) / 4294967296;
+      };
+    }
+
+    const random = mulberry32(1879048192);
+    const chargePoints = [];
+    for (let i = 0; i < 46; i += 1) {
+      let x = 0;
+      let y = 0;
+      let z = 0;
+      do {
+        x = random() * 2 - 1;
+        y = random() * 2 - 1;
+        z = random() * 2 - 1;
+      } while (x * x + y * y + z * z > 1);
+      chargePoints.push({
+        x: x * radius * 0.88,
+        y: y * radius * 0.88,
+        z: z * radius * 0.88,
+        size: 0.07 + random() * 0.035
+      });
+    }
+
+    const rutherfordOrbits = [
+      { id: "r1", rx: 2.12, ry: 0.98, ax: 0.72, ay: 0.18, az: 0.16, speed: 0.84, offset: 0.2 },
+      { id: "r2", rx: 1.85, ry: 1.24, ax: -0.42, ay: 0.8, az: -0.3, speed: -0.7, offset: 1.7 },
+      { id: "r3", rx: 2.24, ry: 0.72, ax: 1.18, ay: -0.32, az: 0.88, speed: 0.98, offset: 3.1 },
+      { id: "r4", rx: 1.54, ry: 1.42, ax: 0.2, ay: -0.9, az: 0.62, speed: -0.58, offset: 4.2 },
+      { id: "r5", rx: 1.28, ry: 0.68, ax: -0.8, ay: -0.18, az: -1.0, speed: 1.08, offset: 5.4 }
+    ];
+
+    const bohrShells = [
+      { id: "n1", label: "n = 1", rx: 0.86, ry: 0.86, ax: 0.88, ay: 0.05, az: 0.16 },
+      { id: "n2", label: "n = 2", rx: 1.42, ry: 1.42, ax: 0.88, ay: 0.05, az: 0.16 },
+      { id: "n3", label: "n = 3", rx: 1.98, ry: 1.98, ax: 0.88, ay: 0.05, az: 0.16 }
+    ];
+
+    const bohrElectrons = [
+      { id: "b1", shell: 0, speed: 0.82, offset: 0.25 },
+      { id: "b2", shell: 1, speed: -0.58, offset: 1.7 },
+      { id: "b3", shell: 1, speed: -0.58, offset: 4.74 },
+      { id: "b4", shell: 2, speed: 0.42, offset: 2.65 },
+      { id: "b5", shell: 2, speed: 0.42, offset: 5.42 }
+    ];
+
+    const goldAtoms = [];
+    for (let row = -3; row <= 3; row += 1) {
+      for (let col = -3; col <= 3; col += 1) {
+        goldAtoms.push({
+          id: `au-${row}-${col}`,
+          x: 0.08 + (col % 2) * 0.025,
+          y: row * 0.34,
+          z: col * 0.34,
+          nucleus: Math.abs(row) <= 1 && Math.abs(col) <= 1
+        });
+      }
+    }
+
+    const alphaTracks = [
+      { id: "a1", y: -0.98, z: -0.72, bendY: -0.92, bendZ: -0.7, endY: -0.9, endZ: -0.68, type: "straight", speed: 0.68, offset: 0 },
+      { id: "a2", y: -0.48, z: 0.7, bendY: -0.46, bendZ: 0.68, endY: -0.42, endZ: 0.66, type: "straight", speed: 0.72, offset: 0.2 },
+      { id: "a3", y: 0.04, z: -0.18, bendY: 0.16, bendZ: -0.04, endY: 1.24, endZ: 0.54, type: "deflected", speed: 0.62, offset: 0.42 },
+      { id: "a4", y: 0.66, z: 0.14, bendY: 0.74, bendZ: 0.18, endY: 0.86, endZ: 0.2, type: "straight", speed: 0.7, offset: 0.62 },
+      { id: "a5", y: 1.06, z: -0.48, bendY: 0.92, bendZ: -0.28, endY: 0.46, endZ: -1.12, type: "deflected", speed: 0.58, offset: 0.78 },
+      { id: "a6", y: 0.2, z: 0.24, bendY: 0.18, bendZ: 0.18, endY: -0.66, endZ: 0.64, type: "backscatter", speed: 0.52, offset: 0.95 }
+    ];
+
+    let view = {
+      width: 1,
+      height: 1,
+      dpr: 1,
+      centerX: 0,
+      centerY: 0,
+      unit: 1,
+      sceneRadius: 1,
+      sceneRadiusPx: 1,
+      sphereRadius: 1
+    };
+
+    function currentModel() {
+      return models[state.model] || models.thomson;
+    }
+
+    function resize() {
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const rect = canvas.getBoundingClientRect();
+      canvas.width = Math.max(1, Math.floor(rect.width * dpr));
+      canvas.height = Math.max(1, Math.floor(rect.height * dpr));
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      view.width = rect.width;
+      view.height = rect.height;
+      view.dpr = dpr;
+      computeView();
+    }
+
+    function computeView() {
+      const mobile = view.width <= 840;
+      const model = currentModel();
+      const panelReserve = mobile ? 0 : Math.min(330, view.width * 0.2);
+      view.centerX = mobile ? view.width * 0.5 : (view.width - panelReserve) * 0.47;
+      view.centerY = mobile ? view.height * 0.43 : view.height * 0.54;
+      const maxByWidth = mobile ? view.width * 0.34 : view.width * 0.23;
+      const maxByHeight = mobile ? view.height * 0.24 : view.height * 0.31;
+      view.sceneRadius = model.sceneRadius;
+      view.sceneRadiusPx = Math.max(108, Math.min(maxByWidth, maxByHeight) * state.zoom);
+      view.unit = view.sceneRadiusPx / view.sceneRadius;
+      view.sphereRadius = radius * view.unit;
+    }
+
+    function clamp(value, min, max) {
+      return Math.min(max, Math.max(min, value));
+    }
+
+    function rotatePoint(point) {
+      const cy = Math.cos(state.yaw);
+      const sy = Math.sin(state.yaw);
+      const cp = Math.cos(state.pitch);
+      const sp = Math.sin(state.pitch);
+      const x1 = point.x * cy - point.z * sy;
+      const z1 = point.x * sy + point.z * cy;
+      const y2 = point.y * cp - z1 * sp;
+      const z2 = point.y * sp + z1 * cp;
+      return { x: x1, y: y2, z: z2 };
+    }
+
+    function project(point) {
+      const rotated = rotatePoint(point);
+      const depth = cameraDistance - rotated.z;
+      const perspective = (cameraDistance * fov) / depth;
+      return {
+        x: view.centerX + rotated.x * view.unit * perspective,
+        y: view.centerY - rotated.y * view.unit * perspective,
+        z: rotated.z,
+        p: perspective,
+        depth
+      };
+    }
+
+    function rotateLocal(point, ax = 0, ay = 0, az = 0) {
+      const cx = Math.cos(ax);
+      const sx = Math.sin(ax);
+      const cy = Math.cos(ay);
+      const sy = Math.sin(ay);
+      const cz = Math.cos(az);
+      const sz = Math.sin(az);
+
+      const y1 = point.y * cx - point.z * sx;
+      const z1 = point.y * sx + point.z * cx;
+      const x2 = point.x * cy + z1 * sy;
+      const z2 = -point.x * sy + z1 * cy;
+      const x3 = x2 * cz - y1 * sz;
+      const y3 = x2 * sz + y1 * cz;
+
+      return { x: x3, y: y3, z: z2 };
+    }
+
+    function orbitPoint(orbit, angle) {
+      const local = {
+        x: orbit.rx * Math.cos(angle),
+        y: orbit.ry * Math.sin(angle),
+        z: 0
+      };
+      return rotateLocal(local, orbit.ax, orbit.ay, orbit.az);
+    }
+
+    function orbitalElectronPoints() {
+      if (state.model === "rutherford") {
+        return rutherfordOrbits.map((orbit) => ({
+          id: orbit.id,
+          orbitId: orbit.id,
+          ...orbitPoint(orbit, state.time * orbit.speed + orbit.offset)
+        }));
+      }
+
+      if (state.model === "bohr") {
+        return bohrElectrons.map((electron) => {
+          const shell = bohrShells[electron.shell];
+          return {
+            id: electron.id,
+            orbitId: shell.id,
+            shellIndex: electron.shell,
+            ...orbitPoint(shell, state.time * electron.speed + electron.offset)
+          };
+        });
+      }
+
+      if (state.model === "thomson") return electrons;
+      return [];
+    }
+
+    function drawCurve(points, alpha, width, color = "rgba(255, 236, 200, 0.72)", dashed = false) {
+      if (points.length < 2) return;
+      ctx.save();
+      ctx.globalAlpha = alpha;
+      ctx.lineWidth = width;
+      ctx.strokeStyle = color;
+      if (dashed) ctx.setLineDash([8, 8]);
+      ctx.beginPath();
+      points.forEach((point, index) => {
+        if (index === 0) ctx.moveTo(point.x, point.y);
+        else ctx.lineTo(point.x, point.y);
+      });
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    function drawOrbitPath(orbit, options = {}) {
+      const points = [];
+      let frontScore = 0;
+      for (let i = 0; i <= 168; i += 1) {
+        const point = project(orbitPoint(orbit, i / 168 * Math.PI * 2));
+        frontScore += point.z;
+        points.push(point);
+      }
+      const alpha = options.alpha ?? (frontScore / points.length > 0 ? 0.55 : 0.34);
+      drawCurve(
+        points,
+        alpha,
+        options.width ?? 1.6,
+        options.color ?? "rgba(247, 198, 93, 0.66)",
+        options.dashed ?? false
+      );
+    }
+
+    function drawBackground() {
+      ctx.clearRect(0, 0, view.width, view.height);
+      const vignette = ctx.createRadialGradient(
+        view.centerX,
+        view.centerY,
+        view.sceneRadiusPx * 0.1,
+        view.centerX,
+        view.centerY,
+        view.sceneRadiusPx * 2.4
+      );
+      vignette.addColorStop(0, "rgba(255,255,255,0.08)");
+      vignette.addColorStop(0.45, "rgba(255,255,255,0.018)");
+      vignette.addColorStop(1, "rgba(0,0,0,0.28)");
+      ctx.fillStyle = vignette;
+      ctx.fillRect(0, 0, view.width, view.height);
+
+      ctx.save();
+      ctx.globalAlpha = 0.28;
+      ctx.strokeStyle = "rgba(255,255,255,0.08)";
+      ctx.lineWidth = 1;
+      const step = 58;
+      const offsetX = (state.yaw * 18) % step;
+      const offsetY = (state.pitch * 28) % step;
+      for (let x = -step; x < view.width + step; x += step) {
+        ctx.beginPath();
+        ctx.moveTo(x + offsetX, 0);
+        ctx.lineTo(x + offsetX + view.height * 0.22, view.height);
+        ctx.stroke();
+      }
+      for (let y = -step; y < view.height + step; y += step) {
+        ctx.beginPath();
+        ctx.moveTo(0, y + offsetY);
+        ctx.lineTo(view.width, y + offsetY - view.width * 0.08);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+
+    function drawSphereBase() {
+      const r = view.sphereRadius;
+      ctx.save();
+      ctx.shadowColor = "rgba(239, 95, 126, 0.42)";
+      ctx.shadowBlur = 46;
+      ctx.beginPath();
+      ctx.arc(view.centerX, view.centerY, r, 0, Math.PI * 2);
+      const gradient = ctx.createRadialGradient(
+        view.centerX - r * 0.36,
+        view.centerY - r * 0.42,
+        r * 0.04,
+        view.centerX + r * 0.12,
+        view.centerY + r * 0.2,
+        r * 1.08
+      );
+      gradient.addColorStop(0, "rgba(255, 241, 186, 0.95)");
+      gradient.addColorStop(0.18, "rgba(255, 165, 112, 0.84)");
+      gradient.addColorStop(0.54, "rgba(239, 95, 126, 0.66)");
+      gradient.addColorStop(0.84, "rgba(112, 42, 95, 0.62)");
+      gradient.addColorStop(1, "rgba(47, 22, 55, 0.55)");
+      ctx.fillStyle = gradient;
+      ctx.fill();
+      ctx.shadowBlur = 0;
+      ctx.lineWidth = 2;
+      ctx.strokeStyle = "rgba(255, 230, 185, 0.34)";
+      ctx.stroke();
+      ctx.restore();
+
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(view.centerX, view.centerY, r, 0, Math.PI * 2);
+      ctx.clip();
+      const sheen = ctx.createLinearGradient(
+        view.centerX - r,
+        view.centerY - r,
+        view.centerX + r,
+        view.centerY + r
+      );
+      sheen.addColorStop(0, "rgba(255,255,255,0.28)");
+      sheen.addColorStop(0.28, "rgba(255,255,255,0.06)");
+      sheen.addColorStop(0.66, "rgba(255,255,255,0)");
+      sheen.addColorStop(1, "rgba(0,0,0,0.22)");
+      ctx.fillStyle = sheen;
+      ctx.fillRect(view.centerX - r, view.centerY - r, r * 2, r * 2);
+      ctx.restore();
+    }
+
+    function drawSphereGrid() {
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(view.centerX, view.centerY, view.sphereRadius, 0, Math.PI * 2);
+      ctx.clip();
+      ctx.lineWidth = 1.25;
+
+      const drawCurve = (points, alpha, width) => {
+        if (points.length < 2) return;
+        ctx.globalAlpha = alpha;
+        ctx.lineWidth = width;
+        ctx.strokeStyle = "rgba(255, 236, 200, 0.72)";
+        ctx.beginPath();
+        points.forEach((point, index) => {
+          if (index === 0) ctx.moveTo(point.x, point.y);
+          else ctx.lineTo(point.x, point.y);
+        });
+        ctx.stroke();
+      };
+
+      for (let lat = -50; lat <= 50; lat += 25) {
+        const phi = lat * Math.PI / 180;
+        const points = [];
+        let frontScore = 0;
+        for (let i = 0; i <= 120; i += 1) {
+          const t = i / 120 * Math.PI * 2;
+          const point = {
+            x: radius * Math.cos(phi) * Math.cos(t),
+            y: radius * Math.sin(phi),
+            z: radius * Math.cos(phi) * Math.sin(t)
+          };
+          const screen = project(point);
+          frontScore += screen.z;
+          points.push(screen);
+        }
+        const alpha = frontScore / points.length > 0 ? 0.22 : 0.11;
+        drawCurve(points, alpha, lat === 0 ? 1.55 : 1.1);
+      }
+
+      for (let lon = 0; lon < 180; lon += 30) {
+        const lambda = lon * Math.PI / 180;
+        const points = [];
+        let frontScore = 0;
+        for (let i = 0; i <= 120; i += 1) {
+          const t = i / 120 * Math.PI * 2;
+          const point = {
+            x: radius * Math.sin(t) * Math.cos(lambda),
+            y: radius * Math.cos(t),
+            z: radius * Math.sin(t) * Math.sin(lambda)
+          };
+          const screen = project(point);
+          frontScore += screen.z;
+          points.push(screen);
+        }
+        const alpha = frontScore / points.length > 0 ? 0.18 : 0.08;
+        drawCurve(points, alpha, 1.05);
+      }
+      ctx.restore();
+      ctx.globalAlpha = 1;
+    }
+
+    function drawPlus(screen, size, alpha) {
+      const px = Math.max(7, size * view.unit * screen.p);
+      ctx.save();
+      ctx.globalAlpha = alpha;
+      ctx.lineWidth = Math.max(1.4, px * 0.18);
+      ctx.strokeStyle = "rgba(255, 235, 160, 0.92)";
+      ctx.shadowColor = "rgba(247, 198, 93, 0.58)";
+      ctx.shadowBlur = px * 0.65;
+      ctx.beginPath();
+      ctx.moveTo(screen.x - px, screen.y);
+      ctx.lineTo(screen.x + px, screen.y);
+      ctx.moveTo(screen.x, screen.y - px);
+      ctx.lineTo(screen.x, screen.y + px);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    function drawChargeLayer(front) {
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(view.centerX, view.centerY, view.sphereRadius, 0, Math.PI * 2);
+      ctx.clip();
+      chargePoints
+        .map((charge) => ({ charge, screen: project(charge) }))
+        .filter(({ screen }) => front ? screen.z >= -0.02 : screen.z < -0.02)
+        .sort((a, b) => a.screen.z - b.screen.z)
+        .forEach(({ charge, screen }) => {
+          const alpha = front
+            ? clamp(0.34 + screen.z / radius * 0.28, 0.24, 0.72)
+            : clamp(0.13 + (screen.z + radius) / radius * 0.11, 0.08, 0.24);
+          drawPlus(screen, charge.size, alpha);
+        });
+      ctx.restore();
+    }
+
+    function drawElectron(electron, phase) {
+      const screen = project(electron);
+      const visibleFront = screen.z >= -0.04;
+      if ((phase === "back" && visibleFront) || (phase === "front" && !visibleFront)) return;
+
+      const r = Math.max(13, electronRadius * view.unit * screen.p);
+      const alpha = visibleFront ? 1 : 0.5;
+
+      ctx.save();
+      ctx.globalAlpha = alpha;
+      ctx.shadowColor = visibleFront ? "rgba(77, 212, 232, 0.5)" : "rgba(77, 212, 232, 0.18)";
+      ctx.shadowBlur = visibleFront ? 20 : 10;
+      ctx.beginPath();
+      ctx.arc(screen.x, screen.y, r, 0, Math.PI * 2);
+      const gradient = ctx.createRadialGradient(
+        screen.x - r * 0.36,
+        screen.y - r * 0.42,
+        r * 0.08,
+        screen.x + r * 0.12,
+        screen.y + r * 0.12,
+        r
+      );
+      gradient.addColorStop(0, "#ffffff");
+      gradient.addColorStop(0.2, "#8af2ff");
+      gradient.addColorStop(0.58, "#28abc7");
+      gradient.addColorStop(1, "#0d506c");
+      ctx.fillStyle = gradient;
+      ctx.fill();
+      ctx.shadowBlur = 0;
+      ctx.lineWidth = Math.max(1, r * 0.08);
+      ctx.strokeStyle = "rgba(211, 252, 255, 0.8)";
+      ctx.stroke();
+
+      ctx.fillStyle = "rgba(8, 23, 31, 0.82)";
+      ctx.font = `700 ${Math.max(14, Math.round(r * 1.04))}px Arial, sans-serif`;
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText("-", screen.x, screen.y + 1);
+
+      if (state.selectedElectron === electron.id) {
+        ctx.beginPath();
+        ctx.arc(screen.x, screen.y, r + 8, 0, Math.PI * 2);
+        ctx.lineWidth = 2.2;
+        ctx.strokeStyle = "rgba(247, 198, 93, 0.94)";
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+
+    function drawNucleus() {
+      const center = project({ x: 0, y: 0, z: 0 });
+      const r = Math.max(24, 0.28 * view.unit * center.p);
+      const selected = state.selected === "nucleus";
+
+      ctx.save();
+      ctx.shadowColor = selected ? "rgba(247, 198, 93, 0.62)" : "rgba(128, 216, 113, 0.42)";
+      ctx.shadowBlur = selected ? 34 : 24;
+      ctx.beginPath();
+      ctx.arc(center.x, center.y, r * 1.12, 0, Math.PI * 2);
+      const halo = ctx.createRadialGradient(center.x - r * 0.3, center.y - r * 0.34, r * 0.1, center.x, center.y, r * 1.2);
+      halo.addColorStop(0, "rgba(255,255,255,0.98)");
+      halo.addColorStop(0.25, "rgba(128,216,113,0.95)");
+      halo.addColorStop(0.72, "rgba(35,121,77,0.92)");
+      halo.addColorStop(1, "rgba(18,54,45,0.88)");
+      ctx.fillStyle = halo;
+      ctx.fill();
+      ctx.shadowBlur = 0;
+      ctx.lineWidth = selected ? 3 : 1.6;
+      ctx.strokeStyle = selected ? "rgba(247, 198, 93, 0.96)" : "rgba(205, 255, 214, 0.78)";
+      ctx.stroke();
+
+      ctx.fillStyle = "rgba(10, 30, 22, 0.82)";
+      ctx.font = `800 ${Math.max(19, Math.round(r * 0.74))}px Arial, sans-serif`;
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText("+", center.x, center.y + 1);
+      ctx.restore();
+    }
+
+    function drawTransitionArrow() {
+      if (state.model !== "bohr" || state.selected !== "quantized") return;
+      const inner = project(orbitPoint(bohrShells[0], Math.PI * 0.18));
+      const outer = project(orbitPoint(bohrShells[2], Math.PI * 0.18));
+      ctx.save();
+      ctx.strokeStyle = "rgba(128, 216, 113, 0.88)";
+      ctx.fillStyle = "rgba(128, 216, 113, 0.88)";
+      ctx.lineWidth = 3;
+      ctx.shadowColor = "rgba(128, 216, 113, 0.52)";
+      ctx.shadowBlur = 16;
+      ctx.beginPath();
+      ctx.moveTo(inner.x, inner.y);
+      ctx.lineTo(outer.x, outer.y);
+      ctx.stroke();
+      const angle = Math.atan2(outer.y - inner.y, outer.x - inner.x);
+      const size = 12;
+      ctx.beginPath();
+      ctx.moveTo(outer.x, outer.y);
+      ctx.lineTo(outer.x - Math.cos(angle - 0.55) * size, outer.y - Math.sin(angle - 0.55) * size);
+      ctx.lineTo(outer.x - Math.cos(angle + 0.55) * size, outer.y - Math.sin(angle + 0.55) * size);
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+    }
+
+    function alphaTrackPoint(track, t) {
+      const start = { x: -2.92, y: track.y, z: track.z };
+      const bend = { x: 0.04, y: track.bendY, z: track.bendZ };
+      const end = {
+        x: track.type === "backscatter" ? -2.42 : 2.92,
+        y: track.endY,
+        z: track.endZ
+      };
+
+      if (t <= 0.54) {
+        const local = t / 0.54;
+        return {
+          x: start.x + (bend.x - start.x) * local,
+          y: start.y + (bend.y - start.y) * local,
+          z: start.z + (bend.z - start.z) * local
+        };
+      }
+
+      const local = (t - 0.54) / 0.46;
+      const eased = local * local * (3 - 2 * local);
+      return {
+        x: bend.x + (end.x - bend.x) * eased,
+        y: bend.y + (end.y - bend.y) * eased,
+        z: bend.z + (end.z - bend.z) * eased
+      };
+    }
+
+    function drawAlphaParticle(point, selected = false) {
+      const screen = project(point);
+      const r = Math.max(9, 0.12 * view.unit * screen.p);
+      ctx.save();
+      ctx.shadowColor = selected ? "rgba(247, 198, 93, 0.64)" : "rgba(128, 216, 113, 0.5)";
+      ctx.shadowBlur = selected ? 22 : 15;
+      ctx.beginPath();
+      ctx.arc(screen.x, screen.y, r, 0, Math.PI * 2);
+      const gradient = ctx.createRadialGradient(
+        screen.x - r * 0.34,
+        screen.y - r * 0.38,
+        r * 0.08,
+        screen.x,
+        screen.y,
+        r
+      );
+      gradient.addColorStop(0, "#ffffff");
+      gradient.addColorStop(0.24, "#bff9a7");
+      gradient.addColorStop(0.68, "#62c95d");
+      gradient.addColorStop(1, "#235c37");
+      ctx.fillStyle = gradient;
+      ctx.fill();
+      ctx.shadowBlur = 0;
+      ctx.lineWidth = selected ? 2.4 : 1.4;
+      ctx.strokeStyle = selected ? "rgba(247, 198, 93, 0.96)" : "rgba(209, 255, 199, 0.76)";
+      ctx.stroke();
+      ctx.fillStyle = "rgba(10, 35, 18, 0.86)";
+      ctx.font = `800 ${Math.max(9, Math.round(r * 0.72))}px Arial, sans-serif`;
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText("+2", screen.x, screen.y + 0.5);
+      ctx.restore();
+    }
+
+    function drawAlphaTrack(track) {
+      const points = [];
+      for (let i = 0; i <= 84; i += 1) {
+        points.push(project(alphaTrackPoint(track, i / 84)));
+      }
+      const emphasized = state.selected === "beam" || (state.selected === "deflection" && track.type !== "straight");
+      const color = track.type === "straight"
+        ? "rgba(128, 216, 113, 0.62)"
+        : "rgba(247, 198, 93, 0.82)";
+      drawCurve(points, emphasized ? 0.82 : 0.36, emphasized ? 2.6 : 1.45, color, track.type === "straight" && state.selected !== "beam");
+
+      const progress = (state.time * track.speed + track.offset) % 1;
+      drawAlphaParticle(alphaTrackPoint(track, progress), emphasized && track.type !== "straight");
+    }
+
+    function drawGoldFoilPlane() {
+      const corners = [
+        project({ x: 0, y: -1.45, z: -1.45 }),
+        project({ x: 0, y: 1.45, z: -1.45 }),
+        project({ x: 0, y: 1.45, z: 1.45 }),
+        project({ x: 0, y: -1.45, z: 1.45 })
+      ];
+
+      ctx.save();
+      ctx.globalAlpha = state.selected === "foil" ? 0.42 : 0.24;
+      ctx.fillStyle = "rgba(247, 198, 93, 0.36)";
+      ctx.strokeStyle = "rgba(255, 238, 159, 0.62)";
+      ctx.lineWidth = state.selected === "foil" ? 2.5 : 1.2;
+      ctx.beginPath();
+      corners.forEach((corner, index) => {
+        if (index === 0) ctx.moveTo(corner.x, corner.y);
+        else ctx.lineTo(corner.x, corner.y);
+      });
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    function drawGoldAtom(atom) {
+      const screen = project(atom);
+      const r = Math.max(6, (atom.nucleus ? 0.105 : 0.075) * view.unit * screen.p);
+      ctx.save();
+      ctx.globalAlpha = atom.nucleus ? 0.96 : 0.64;
+      ctx.shadowColor = "rgba(247, 198, 93, 0.42)";
+      ctx.shadowBlur = atom.nucleus ? 13 : 7;
+      ctx.beginPath();
+      ctx.arc(screen.x, screen.y, r, 0, Math.PI * 2);
+      const gradient = ctx.createRadialGradient(screen.x - r * 0.3, screen.y - r * 0.34, r * 0.08, screen.x, screen.y, r);
+      gradient.addColorStop(0, "#fff7b7");
+      gradient.addColorStop(0.45, "#f7c65d");
+      gradient.addColorStop(1, "#9f6516");
+      ctx.fillStyle = gradient;
+      ctx.fill();
+      ctx.shadowBlur = 0;
+      ctx.strokeStyle = "rgba(255, 245, 185, 0.72)";
+      ctx.lineWidth = 1;
+      ctx.stroke();
+      if (atom.nucleus && state.selected === "deflection") {
+        ctx.fillStyle = "rgba(69, 36, 4, 0.8)";
+        ctx.font = `800 ${Math.max(8, Math.round(r * 0.9))}px Arial, sans-serif`;
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillText("+", screen.x, screen.y);
+      }
+      ctx.restore();
+    }
+
+    function drawGoldFoilScene() {
+      drawGoldFoilPlane();
+      goldAtoms
+        .map((atom) => ({ atom, z: project(atom).z }))
+        .sort((a, b) => a.z - b.z)
+        .forEach(({ atom }) => drawGoldAtom(atom));
+
+      alphaTracks.forEach((track) => drawAlphaTrack(track));
+
+      if (state.selected === "deflection") {
+        const nearNucleus = project({ x: 0.08, y: 0, z: 0 });
+        ctx.save();
+        ctx.strokeStyle = "rgba(247, 198, 93, 0.82)";
+        ctx.lineWidth = 2;
+        ctx.setLineDash([6, 7]);
+        ctx.beginPath();
+        ctx.arc(nearNucleus.x, nearNucleus.y, Math.max(32, 0.42 * view.unit), 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+      }
+    }
+
+    function drawRutherfordScene() {
+      rutherfordOrbits.forEach((orbit) => {
+        const highlighted = state.selected === "orbiting" || state.selected === "empty";
+        drawOrbitPath(orbit, {
+          alpha: highlighted ? 0.66 : 0.38,
+          width: highlighted ? 2 : 1.2,
+          color: "rgba(247, 198, 93, 0.62)"
+        });
+      });
+
+      const points = orbitalElectronPoints();
+      points
+        .map((electron) => ({ electron, z: project(electron).z }))
+        .sort((a, b) => a.z - b.z)
+        .forEach(({ electron }) => drawElectron(electron, "back"));
+
+      drawNucleus();
+
+      points
+        .map((electron) => ({ electron, z: project(electron).z }))
+        .sort((a, b) => a.z - b.z)
+        .forEach(({ electron }) => drawElectron(electron, "front"));
+    }
+
+    function drawBohrScene() {
+      bohrShells.forEach((shell, index) => {
+        const highlighted = state.selected === "levels" || state.selected === "quantized";
+        drawOrbitPath(shell, {
+          alpha: highlighted ? 0.72 : 0.42,
+          width: highlighted ? 2.4 : 1.4,
+          color: index === 0
+            ? "rgba(247, 198, 93, 0.78)"
+            : index === 1
+              ? "rgba(77, 212, 232, 0.64)"
+              : "rgba(128, 216, 113, 0.62)"
+        });
+
+        if (state.selected === "levels") {
+          const label = project(orbitPoint(shell, Math.PI * 0.86));
+          ctx.save();
+          ctx.fillStyle = "rgba(246, 242, 234, 0.82)";
+          ctx.font = "700 12px Arial, sans-serif";
+          ctx.textAlign = "center";
+          ctx.fillText(shell.label, label.x, label.y - 8);
+          ctx.restore();
+        }
+      });
+
+      drawTransitionArrow();
+
+      const points = orbitalElectronPoints();
+      points
+        .map((electron) => ({ electron, z: project(electron).z }))
+        .sort((a, b) => a.z - b.z)
+        .forEach(({ electron }) => drawElectron(electron, "back"));
+
+      drawNucleus();
+
+      points
+        .map((electron) => ({ electron, z: project(electron).z }))
+        .sort((a, b) => a.z - b.z)
+        .forEach(({ electron }) => drawElectron(electron, "front"));
+    }
+
+    function drawThomsonScene() {
+      drawChargeLayer(false);
+      electrons
+        .map((electron) => ({ electron, z: project(electron).z }))
+        .sort((a, b) => a.z - b.z)
+        .forEach(({ electron }) => drawElectron(electron, "back"));
+
+      drawSphereBase();
+      drawSphereGrid();
+      drawChargeLayer(true);
+
+      electrons
+        .map((electron) => ({ electron, z: project(electron).z }))
+        .sort((a, b) => a.z - b.z)
+        .forEach(({ electron }) => drawElectron(electron, "front"));
+
+      if (state.selected === "positive") {
+        ctx.save();
+        ctx.beginPath();
+        ctx.arc(view.centerX, view.centerY, view.sphereRadius + 7, 0, Math.PI * 2);
+        ctx.strokeStyle = "rgba(247, 198, 93, 0.42)";
+        ctx.lineWidth = 3;
+        ctx.stroke();
+        ctx.restore();
+      }
+    }
+
+    function renderScene() {
+      computeView();
+      drawBackground();
+
+      if (state.model === "rutherford") {
+        drawRutherfordScene();
+      } else if (state.model === "bohr") {
+        drawBohrScene();
+      } else if (state.model === "goldfoil") {
+        drawGoldFoilScene();
+      } else {
+        drawThomsonScene();
+      }
+
+      drawPointerTarget();
+      positionLabels();
+    }
+
+    function drawPointerTarget() {
+      const showNeutral = state.model === "thomson" && state.selected === "neutral";
+      const showEmpty = state.model === "rutherford" && state.selected === "empty";
+      const showLevels = false;
+      const showFoil = state.model === "goldfoil" && state.selected === "foil";
+      const showDeflection = state.model === "goldfoil" && state.selected === "deflection";
+      if (!showNeutral && !showEmpty && !showLevels && !showFoil && !showDeflection) return;
+      const targetRadius = showNeutral ? view.sphereRadius + 18 : view.sceneRadiusPx + 12;
+      ctx.save();
+      ctx.strokeStyle = showFoil || showDeflection || showLevels ? "rgba(247, 198, 93, 0.45)" : "rgba(128, 216, 113, 0.55)";
+      ctx.lineWidth = 2;
+      ctx.setLineDash([8, 8]);
+      ctx.beginPath();
+      if (showFoil) {
+        const left = project({ x: 0, y: -1.45, z: -1.45 });
+        const right = project({ x: 0, y: 1.45, z: 1.45 });
+        ctx.rect(
+          Math.min(left.x, right.x) - 24,
+          Math.min(left.y, right.y) - 24,
+          Math.abs(right.x - left.x) + 48,
+          Math.abs(right.y - left.y) + 48
+        );
+      } else {
+        ctx.arc(view.centerX, view.centerY, targetRadius, 0, Math.PI * 2);
+      }
+      ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.fillStyle = showFoil || showDeflection || showLevels ? "rgba(247, 198, 93, 0.08)" : "rgba(128, 216, 113, 0.12)";
+      ctx.beginPath();
+      if (showFoil) {
+        const left = project({ x: 0, y: -1.45, z: -1.45 });
+        const right = project({ x: 0, y: 1.45, z: 1.45 });
+        ctx.rect(
+          Math.min(left.x, right.x) - 24,
+          Math.min(left.y, right.y) - 24,
+          Math.abs(right.x - left.x) + 48,
+          Math.abs(right.y - left.y) + 48
+        );
+      } else {
+        ctx.arc(view.centerX, view.centerY, targetRadius, 0, Math.PI * 2);
+      }
+      ctx.fill();
+      ctx.restore();
+    }
+
+    function updateInfo(concept) {
+      const model = currentModel();
+      const copy = model.copy[concept] || model.copy[model.defaultConcept];
+      infoTitle.textContent = copy.title;
+      infoText.textContent = copy.text;
+      conceptButtons.forEach((button) => {
+        button.classList.toggle("is-selected", button.dataset.concept === concept);
+      });
+      status.textContent = copy.status;
+    }
+
+    function setConcept(concept) {
+      state.selected = concept;
+      state.selectedElectron = null;
+      if (state.model === "thomson" && concept === "electrons") {
+        state.selectedElectron = "e5";
+      } else if (state.model === "rutherford" && concept === "orbiting") {
+        state.selectedElectron = "r2";
+      } else if (state.model === "bohr" && concept === "quantized") {
+        state.selectedElectron = "b4";
+      }
+      updateInfo(concept);
+    }
+
+    function updateModelChrome() {
+      const model = currentModel();
+      document.title = `${model.title} - 3D interattivo`;
+      canvas.setAttribute("aria-label", `${model.title} in 3D`);
+      brandTitle.textContent = model.title;
+      brandSubtitle.textContent = model.subtitle;
+
+      modelButtons.forEach((button) => {
+        button.classList.toggle("is-selected", button.dataset.model === state.model);
+      });
+
+      model.concepts.forEach((concept, index) => {
+        const button = conceptButtons[index];
+        button.dataset.concept = concept.key;
+        button.textContent = concept.label;
+      });
+
+      const [primary, secondary, tertiary] = model.legend;
+      legendRefs.primarySwatch.className = `swatch ${primary.swatch}`;
+      legendRefs.primaryLabel.textContent = primary.label;
+      legendRefs.primaryValue.textContent = primary.value;
+      legendRefs.secondarySwatch.className = `swatch ${secondary.swatch}`;
+      legendRefs.secondaryLabel.textContent = secondary.label;
+      legendRefs.secondaryValue.textContent = secondary.value;
+      legendRefs.tertiarySwatch.className = `swatch ${tertiary.swatch}`;
+      legendRefs.tertiaryLabel.textContent = tertiary.label;
+      legendRefs.tertiaryValue.textContent = tertiary.value;
+
+      labels.positive.querySelector("strong").textContent = model.labels[0][0];
+      labels.positive.querySelector("span").textContent = model.labels[0][1];
+      labels.electron.querySelector("strong").textContent = model.labels[1][0];
+      labels.electron.querySelector("span").textContent = model.labels[1][1];
+      labels.charges.querySelector("strong").textContent = model.labels[2][0];
+      labels.charges.querySelector("span").textContent = model.labels[2][1];
+      updateInfo(state.selected);
+    }
+
+    function setModel(modelKey) {
+      if (!models[modelKey]) return;
+      state.model = modelKey;
+      state.selected = models[modelKey].defaultConcept;
+      state.selectedElectron = null;
+      state.targetZoom = 1;
+      state.targetYaw = -0.48;
+      state.targetPitch = 0.22;
+      updateModelChrome();
+      computeView();
+    }
+
+    function positionLabels() {
+      Object.values(labels).forEach((label) => label.classList.toggle("is-visible", state.labels));
+      if (!state.labels) return;
+
+      let positiveAnchor = project({ x: -radius * 0.62, y: radius * 0.72, z: radius * 0.18 });
+      let electronAnchor = project(electrons.find((electron) => electron.id === (state.selectedElectron || "e5")) || electrons[4]);
+      let chargesAnchor = project({ x: radius * 0.52, y: -radius * 0.5, z: radius * 0.3 });
+
+      if (state.model === "rutherford") {
+        const dynamicElectrons = orbitalElectronPoints();
+        positiveAnchor = project({ x: 0.02, y: 0.34, z: 0.05 });
+        electronAnchor = project(dynamicElectrons.find((electron) => electron.id === (state.selectedElectron || "r2")) || dynamicElectrons[1]);
+        chargesAnchor = project(orbitPoint(rutherfordOrbits[0], Math.PI * 1.2));
+      } else if (state.model === "bohr") {
+        const dynamicElectrons = orbitalElectronPoints();
+        positiveAnchor = project({ x: 0.02, y: 0.34, z: 0.05 });
+        electronAnchor = project(dynamicElectrons.find((electron) => electron.id === (state.selectedElectron || "b2")) || dynamicElectrons[1]);
+        chargesAnchor = project(orbitPoint(bohrShells[2], Math.PI * 0.82));
+      } else if (state.model === "goldfoil") {
+        positiveAnchor = project(alphaTrackPoint(alphaTracks[0], 0.22));
+        electronAnchor = project({ x: 0, y: 1.05, z: -1.2 });
+        chargesAnchor = project(alphaTrackPoint(alphaTracks[2], 0.82));
+      }
+
+      placeLabel(labels.positive, positiveAnchor.x - 210, positiveAnchor.y - 68);
+      placeLabel(labels.electron, electronAnchor.x + 26, electronAnchor.y - 30);
+      placeLabel(labels.charges, chargesAnchor.x + 30, chargesAnchor.y + 4);
+    }
+
+    function placeLabel(label, x, y) {
+      const margin = 12;
+      const rect = label.getBoundingClientRect();
+      const width = rect.width || 190;
+      const height = rect.height || 64;
+      const safeX = clamp(x, margin, view.width - width - margin);
+      const safeY = clamp(y, 76, view.height - height - 24);
+      label.style.transform = `translate(${safeX}px, ${safeY}px)`;
+    }
+
+    function pickElectron(x, y) {
+      let best = null;
+      let bestDistance = Infinity;
+      for (const electron of orbitalElectronPoints()) {
+        const screen = project(electron);
+        const hitRadius = Math.max(24, electronRadius * view.unit * screen.p + 10);
+        const dx = x - screen.x;
+        const dy = y - screen.y;
+        const distance = Math.sqrt(dx * dx + dy * dy);
+        if (distance < hitRadius && distance < bestDistance) {
+          best = electron;
+          bestDistance = distance;
+        }
+      }
+      return best;
+    }
+
+    function pointerPosition(event) {
+      const rect = canvas.getBoundingClientRect();
+      return {
+        x: event.clientX - rect.left,
+        y: event.clientY - rect.top
+      };
+    }
+
+    canvas.addEventListener("pointerdown", (event) => {
+      const point = pointerPosition(event);
+      state.dragging = true;
+      state.pointerMoved = false;
+      state.lastX = point.x;
+      state.lastY = point.y;
+      state.autoRotate = false;
+      autoRotateButton.classList.remove("is-active");
+      autoRotateButton.setAttribute("aria-pressed", "false");
+      canvas.setPointerCapture(event.pointerId);
+    });
+
+    canvas.addEventListener("pointermove", (event) => {
+      if (!state.dragging) return;
+      const point = pointerPosition(event);
+      const dx = point.x - state.lastX;
+      const dy = point.y - state.lastY;
+      if (Math.abs(dx) + Math.abs(dy) > 2) {
+        state.pointerMoved = true;
+      }
+      state.targetYaw += dx * 0.008;
+      state.targetPitch = clamp(state.targetPitch + dy * 0.007, -maxPitch, maxPitch);
+      state.lastX = point.x;
+      state.lastY = point.y;
+    });
+
+    canvas.addEventListener("pointerup", (event) => {
+      const point = pointerPosition(event);
+      state.dragging = false;
+      canvas.releasePointerCapture(event.pointerId);
+      if (!state.pointerMoved) {
+        const electron = pickElectron(point.x, point.y);
+        if (electron) {
+          state.selected = "electron";
+          state.selectedElectron = electron.id;
+          updateInfo("electron");
+        } else {
+          const dx = point.x - view.centerX;
+          const dy = point.y - view.centerY;
+          if (Math.sqrt(dx * dx + dy * dy) <= view.sceneRadiusPx + 16) {
+            setConcept(currentModel().defaultConcept);
+          }
+        }
+      }
+    });
+
+    canvas.addEventListener("pointercancel", () => {
+      state.dragging = false;
+    });
+
+    canvas.addEventListener("wheel", (event) => {
+      event.preventDefault();
+      state.targetZoom = clamp(state.targetZoom * (event.deltaY > 0 ? 0.92 : 1.08), 0.74, 1.38);
+    }, { passive: false });
+
+    autoRotateButton.addEventListener("click", () => {
+      state.autoRotate = !state.autoRotate;
+      autoRotateButton.classList.toggle("is-active", state.autoRotate);
+      autoRotateButton.setAttribute("aria-pressed", String(state.autoRotate));
+    });
+
+    toggleLabelsButton.addEventListener("click", () => {
+      state.labels = !state.labels;
+      toggleLabelsButton.classList.toggle("is-active", state.labels);
+      toggleLabelsButton.setAttribute("aria-pressed", String(state.labels));
+      Object.values(labels).forEach((label) => label.classList.toggle("is-visible", state.labels));
+    });
+
+    resetButton.addEventListener("click", () => {
+      state.targetYaw = -0.48;
+      state.targetPitch = 0.22;
+      state.targetZoom = 1;
+      state.autoRotate = true;
+      autoRotateButton.classList.add("is-active");
+      autoRotateButton.setAttribute("aria-pressed", "true");
+      setConcept(currentModel().defaultConcept);
+    });
+
+    saveButton.addEventListener("click", () => {
+      const link = document.createElement("a");
+      link.download = currentModel().saveName;
+      link.href = canvas.toDataURL("image/png");
+      link.click();
+    });
+
+    fullScreenButton.addEventListener("click", () => {
+      if (!document.fullscreenElement) {
+        app.requestFullscreen?.();
+      } else {
+        document.exitFullscreen?.();
+      }
+    });
+
+    conceptButtons.forEach((button) => {
+      button.addEventListener("click", () => setConcept(button.dataset.concept));
+    });
+
+    modelButtons.forEach((button) => {
+      button.addEventListener("click", () => setModel(button.dataset.model));
+    });
+
+    window.addEventListener("resize", resize);
+
+    function tick(now) {
+      const dt = Math.min(40, now - state.lastFrame) / 1000;
+      state.lastFrame = now;
+      state.time += dt;
+      if (state.autoRotate && !state.dragging) {
+        state.targetYaw += dt * 0.34;
+      }
+      state.yaw += (state.targetYaw - state.yaw) * 0.16;
+      state.pitch += (state.targetPitch - state.pitch) * 0.16;
+      state.zoom += (state.targetZoom - state.zoom) * 0.18;
+      renderScene();
+      requestAnimationFrame(tick);
+    }
+
+    resize();
+    updateModelChrome();
+    requestAnimationFrame(tick);
+  </script>
+</body>
+</html>
